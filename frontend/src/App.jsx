@@ -11,6 +11,11 @@ const LIST_MAP = {
   教索核: null,
   教索屏: null,
 }
+// 旁听副表：录点链页露拒位号（拒录账），急停栓页回翻世代链
+const SUB_MAP = {
+  录点链: '拒录账',
+  急停栓: '急停世代链',
+}
 
 async function api(path, opts) {
   const r = await fetch(path, {
@@ -23,6 +28,9 @@ async function api(path, opts) {
 
 function 回执文案(path, r) {
   if (!r || typeof r !== 'object') return String(r)
+  if (path.includes('灌一撮录点') && r.ok === false) {
+    return `录点被拒：${r.错码}。拒位号 ${r.拒位号 ?? '—'}，急停世代 ${r.急停世代 ?? '—'}。`
+  }
   if (r.ok === false) return `未成：${r.错码 || '未知原因'}`
   if (path.includes('清场归零')) return `已清场。急停${r.急停 || '松'}，围栏 ${r.围栏 ?? '—'} 区开着。`
   if (path.includes('灌一撮录点')) {
@@ -31,16 +39,36 @@ function 回执文案(path, r) {
     return `已灌录点 ${rows.length} 条${list ? '：' + list : '。'}`
   }
   if (path.includes('开回放')) return `已开回放。轨号 ${r.轨号 || '—'}，进度序 ${r.进度序 ?? '—'}。`
-  if (path.includes('扳急停')) return `急停已扳。打断回放轨 ${r.打断轨 ?? 0} 条。`
-  if (path.includes('松急停')) return `急停已松。`
+  if (path.includes('扳急停')) return `急停已扳。急证 ${r.急停证号 || '—'}（世代 ${r.急停世代 ?? '—'}）。打断回放轨 ${r.打断轨 ?? 0} 条。`
+  if (path.includes('松急停')) return `急停已松。当前急停世代 ${r.急停世代 ?? '—'}，世代链可回翻。`
   if (path.includes('半截录点')) return r.半截脏 ? '已打半截录点脏标，教索核会未齐。' : '半截录点已执行。'
   return '操作完成。'
+}
+
+function 表({ rows }) {
+  const cols = rows[0] ? Object.keys(rows[0]) : []
+  if (!cols.length) return <p className="hint">暂无记录。</p>
+  return (
+    <table>
+      <thead>
+        <tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr>
+      </thead>
+      <tbody>
+        {rows.map((row, i) => (
+          <tr key={i}>
+            {cols.map((c) => <td key={c}>{String(row[c])}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
 }
 
 export default function App() {
   const [page, setPage] = useState('教索屏')
   const [概, set概] = useState(null)
   const [rows, setRows] = useState([])
+  const [副rows, set副rows] = useState([])
   const [核, set核] = useState(null)
   const [msg, setMsg] = useState('')
 
@@ -50,11 +78,14 @@ export default function App() {
     if (page === '教索核') {
       set核(await api('/api/教索核'))
       setRows([])
+      set副rows([])
     } else if (LIST_MAP[page]) {
       setRows(await api('/api/列表/' + LIST_MAP[page]))
+      set副rows(SUB_MAP[page] ? await api('/api/列表/' + SUB_MAP[page]) : [])
       set核(null)
     } else {
       setRows([])
+      set副rows([])
       set核(null)
     }
   }, [page])
@@ -72,8 +103,6 @@ export default function App() {
     }
   }
 
-  const cols = rows[0] ? Object.keys(rows[0]) : []
-
   return (
     <div className="shell">
       <header className="hero">
@@ -86,6 +115,10 @@ export default function App() {
           <div><b>{概?.录点活 ?? '—'}</b><span>录点活</span></div>
           <div><b>{概?.回放中 ?? '—'}</b><span>回放中</span></div>
           <div className={概?.急停态 === '扳' ? 'danger' : ''}><b>{概?.急停态 ?? '—'}</b><span>急停</span></div>
+          <div className={概 ? (概.可录 ? 'oklamp' : 'danger') : ''}>
+            <b>{概 ? (概.可录 ? '可录' : '拒录') : '—'}</b><span>录点灯</span>
+          </div>
+          <div><b>{概?.急停世代 ?? '—'}</b><span>急停世代</span></div>
         </div>
       </header>
 
@@ -95,13 +128,13 @@ export default function App() {
             <h2>教索屏</h2>
             <div className="actions">
               <button onClick={() => act('/api/清场归零')}>清场归零</button>
-              <button onClick={() => act('/api/灌一撮录点', { 条数: 3 })}>灌一撮录点</button>
+              <button className="rec" onClick={() => act('/api/灌一撮录点', { 条数: 3 })}>灌一撮录点</button>
               <button onClick={() => act('/api/开回放')}>开回放</button>
               <button className="warn" onClick={() => act('/api/扳急停')}>扳急停</button>
-              <button onClick={() => act('/api/松急停')}>松急停</button>
+              <button className="go" onClick={() => act('/api/松急停')}>松急停</button>
               <button onClick={() => act('/api/半截录点')}>半截录点</button>
             </div>
-            <p className="hint">先清场灌点，再开回放；急停扳起后回放须停。</p>
+            <p className="hint">先清场灌点，再开回放；急停扳起后回放须停、录点须拒。</p>
           </section>
         )}
 
@@ -112,7 +145,7 @@ export default function App() {
             <table>
               <tbody>
                 {Object.entries(核).map(([k, v]) => (
-                  <tr key={k}><th>{k}</th><td>{String(v)}</td></tr>
+                  <tr key={k} className={k === '错码' && v !== '—' ? 'bad' : ''}><th>{k}</th><td>{String(v)}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -123,27 +156,29 @@ export default function App() {
           <section>
             <h2>{page}</h2>
             <div className="actions">
-              {page === '录点链' && <button onClick={() => act('/api/灌一撮录点', { 条数: 3 })}>灌一撮录点</button>}
+              {page === '录点链' && (
+                <>
+                  <span className={概?.可录 ? 'lamp oklamp' : 'lamp danger'}>
+                    {概?.可录 ? '● 可录' : '● 栓下拒录'}
+                  </span>
+                  <button className="rec" onClick={() => act('/api/灌一撮录点', { 条数: 3 })}>灌一撮录点</button>
+                </>
+              )}
               {page === '回放轨' && <button onClick={() => act('/api/开回放')}>开回放</button>}
               {page === '急停栓' && (
                 <>
                   <button className="warn" onClick={() => act('/api/扳急停')}>扳急停</button>
-                  <button onClick={() => act('/api/松急停')}>松急停</button>
+                  <button className="go" onClick={() => act('/api/松急停')}>松急停</button>
                 </>
               )}
             </div>
-            <table>
-              <thead>
-                <tr>{cols.map((c) => <th key={c}>{c}</th>)}</tr>
-              </thead>
-              <tbody>
-                {rows.map((row, i) => (
-                  <tr key={i}>
-                    {cols.map((c) => <td key={c}>{String(row[c])}</td>)}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <表 rows={rows} />
+            {SUB_MAP[page] && (
+              <>
+                <h3>{SUB_MAP[page]}</h3>
+                <表 rows={副rows} />
+              </>
+            )}
           </section>
         )}
 

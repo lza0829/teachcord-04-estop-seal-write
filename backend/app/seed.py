@@ -1,5 +1,5 @@
 from app.db import 连接
-from app.modules import 教索栈
+from app.modules import 教索栈, estop_seal_gate
 
 空桩说明 = {
     "半截录点回滚": "空桩待实装",
@@ -18,7 +18,6 @@ from app.modules import 教索栈
     "回放半截收口": "空桩待实装",
     "维护冻录写": "空桩待实装",
     "录点容量闸": "空桩待实装",
-    "急停封印写": "空桩待实装",
     "围栏迁区": "空桩待实装",
     "悬空点收口": "空桩待实装",
     "录放热切": "空桩待实装",
@@ -31,6 +30,8 @@ def 初始化库() -> None:
     c = 连接()
     try:
         教索栈.初始化(c)
+        # 急停封印写已实装为 estop_seal_gate（急停禁录闸），摘空桩
+        c.execute("DELETE FROM 空桩 WHERE 名='急停封印写'")
         for 名, 说明 in 空桩说明.items():
             c.execute(
                 "INSERT OR IGNORE INTO 空桩(名,说明,态) VALUES(?,?,?)",
@@ -40,5 +41,7 @@ def 初始化库() -> None:
             教索栈.清场归零(c)
         else:
             c.commit()
+        # 重启回收：砍半急停证回空，无证栓下泄漏活点退回栓前
+        estop_seal_gate.启动核(c)
     finally:
         c.close()

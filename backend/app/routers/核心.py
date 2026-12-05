@@ -4,13 +4,14 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.db import 连接
-from app.modules import 教索栈
+from app.modules import 教索栈, estop_seal_gate
 
 api = APIRouter()
 
 
 class 窗体(BaseModel):
     条数: int = Field(default=3, ge=1, le=8)
+    臂号: str = "臂甲"
 
 
 def _run(fn, *a, **kw):
@@ -45,7 +46,7 @@ def 清场归零():
 
 @api.post("/api/灌一撮录点")
 def 灌一撮录点(body: 窗体):
-    return _run(教索栈.灌一撮录点, body.条数)
+    return _run(教索栈.灌一撮录点, body.条数, body.臂号)
 
 
 @api.post("/api/开回放")
@@ -54,13 +55,18 @@ def 开回放():
 
 
 @api.post("/api/扳急停")
-def 扳急停():
-    return _run(教索栈.扳急停)
+def 扳急停(臂号: str = "臂甲"):
+    return _run(教索栈.扳急停, 臂号)
 
 
 @api.post("/api/松急停")
-def 松急停():
-    return _run(教索栈.松急停)
+def 松急停(臂号: str = "臂甲"):
+    return _run(教索栈.松急停, 臂号)
+
+
+@api.get("/api/急停证/{arm}")
+def 急停证(arm: str):
+    return _run(estop_seal_gate.急停证查, arm)
 
 
 @api.post("/api/半截录点")
@@ -69,5 +75,5 @@ def 半截录点():
 
 
 @api.get("/api/教索核")
-def 教索核():
-    return _run(教索栈.教索核)
+def 教索核(臂号: str = "臂甲"):
+    return _run(教索栈.教索核, 臂号)

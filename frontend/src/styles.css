@@ -80,6 +80,13 @@ button {
 }
 button:hover { border-color: var(--accent); }
 button.warn { background: var(--estop); color: #fff; border-color: var(--estop); }
+button.go { background: var(--ok); color: #fff; border-color: var(--ok); }
+button.rec { background: var(--accent); color: #fff; border-color: var(--accent); }
+.stats .oklamp b { color: var(--ok); }
+.lamp { font-weight: 700; font-size: 13px; align-self: center; padding: 8px 4px; }
+.lamp.oklamp { color: var(--ok); }
+.lamp.danger { color: var(--estop); }
+h3 { margin: 18px 0 8px; font-family: Sora, sans-serif; font-size: 15px; color: var(--muted); }
 .hint { color: var(--muted); font-size: 13px; }
 .ok { color: var(--ok); font-weight: 700; }
 .bad { color: var(--estop); font-weight: 700; }
